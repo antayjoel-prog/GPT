@@ -1,0 +1,1326 @@
+<!doctype html>
+<html lang="es" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SITEL – Monitoreo Telecuidado</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <style>
+    body { font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; }
+    .card { border: 1px solid rgba(15, 23, 42, .08); }
+    .chip { border: 1px solid rgba(15, 23, 42, .12); }
+    .kpi { border: 1px solid rgba(15, 23, 42, .10); }
+    .table-sticky thead th { position: sticky; top: 0; z-index: 10; background: #0f172a; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+  </style>
+</head>
+
+<body class="h-full bg-slate-50 text-slate-900">
+  <!-- Topbar -->
+  <header class="bg-white card sticky top-0 z-40">
+    <div class="mx-auto max-w-7xl px-4 py-3 flex items-center gap-3">
+      <div class="flex items-center gap-2">
+        <div class="h-10 w-10 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold">S</div>
+        <div>
+          <div class="font-semibold leading-5">SITEL – Monitoreo de Telecuidado</div>
+          <div class="text-xs text-slate-500">Panel operativo, territorial y de auditoría</div>
+        </div>
+      </div>
+
+      <div class="ml-auto flex items-center gap-2">
+        <span id="clock" class="text-xs text-slate-500"></span>
+        <span class="chip rounded-full px-3 py-1 text-xs bg-slate-50">Usuario: <b>Supervisor</b></span>
+        <button id="btnExportAll" class="rounded-lg px-3 py-2 text-sm bg-emerald-600 text-white hover:bg-emerald-700">
+          Exportar CSV (vista)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl px-4 py-6 space-y-6">
+    <!-- Filtros -->
+    <section class="bg-white card rounded-2xl p-4">
+      <div class="flex items-start gap-3 flex-wrap">
+        <div class="flex items-center gap-2">
+          <span class="text-sm font-semibold">Filtros</span>
+          <span class="text-xs text-slate-500">Aplican a todos los tableros</span>
+        </div>
+
+        <div class="ml-auto flex flex-wrap gap-2">
+          <select id="fDepartamento" class="rounded-lg border px-3 py-2 text-sm bg-white">
+            <option value="">Departamento (Todos)</option>
+          </select>
+          <select id="fProvincia" class="rounded-lg border px-3 py-2 text-sm bg-white">
+            <option value="">Provincia (Todas)</option>
+          </select>
+          <select id="fDistrito" class="rounded-lg border px-3 py-2 text-sm bg-white">
+            <option value="">Distrito (Todos)</option>
+          </select>
+          <select id="fRiesgo" class="rounded-lg border px-3 py-2 text-sm bg-white">
+            <option value="">Riesgo (Todos)</option>
+            <option value="Alto">Alto</option>
+            <option value="Medio">Medio</option>
+            <option value="Bajo">Bajo</option>
+          </select>
+          <select id="fEstadoCaso" class="rounded-lg border px-3 py-2 text-sm bg-white">
+            <option value="">Estado caso (Todos)</option>
+            <option value="Activo">Activo</option>
+            <option value="Cerrado">Cerrado</option>
+          </select>
+          <select id="fEstadoAlerta" class="rounded-lg border px-3 py-2 text-sm bg-white">
+            <option value="">Estado alerta (Todas)</option>
+            <option value="Abierta">Abierta</option>
+            <option value="En proceso">En proceso</option>
+            <option value="Cerrada">Cerrada</option>
+            <option value="Vencida">Vencida</option>
+          </select>
+          <input id="fDNI" class="rounded-lg border px-3 py-2 text-sm bg-white w-44" placeholder="Buscar por DNI"/>
+          <input id="fNombre" class="rounded-lg border px-3 py-2 text-sm bg-white w-56" placeholder="Buscar por nombre"/>
+          <input id="fDesde" type="date" class="rounded-lg border px-3 py-2 text-sm bg-white"/>
+          <input id="fHasta" type="date" class="rounded-lg border px-3 py-2 text-sm bg-white"/>
+          <button id="btnAplicar" class="rounded-lg px-3 py-2 text-sm bg-slate-900 text-white hover:bg-slate-800">Aplicar</button>
+          <button id="btnLimpiar" class="rounded-lg px-3 py-2 text-sm bg-slate-100 hover:bg-slate-200">Limpiar</button>
+        </div>
+      </div>
+
+      <div class="mt-3 flex flex-wrap gap-2 text-xs text-slate-600">
+        <span class="chip rounded-full px-3 py-1 bg-slate-50">Estándar: disponibilidad ≥ 95%, respuesta UI &lt; 2s</span>
+        <span class="chip rounded-full px-3 py-1 bg-slate-50">Plazos sugeridos alertas: Alto ≤ 24h, Medio ≤ 72h, Bajo ≤ 7d</span>
+        <span class="chip rounded-full px-3 py-1 bg-slate-50">Trazabilidad: toda acción genera log</span>
+      </div>
+    </section>
+
+    <!-- Tabs -->
+    <section class="bg-white card rounded-2xl p-2">
+      <div class="flex flex-wrap gap-2 p-2">
+        <button class="tabBtn rounded-xl px-4 py-2 text-sm bg-slate-900 text-white" data-tab="tab-ejecutivo">Tablero ejecutivo</button>
+        <button class="tabBtn rounded-xl px-4 py-2 text-sm bg-slate-100 hover:bg-slate-200" data-tab="tab-operativo">Operativo</button>
+        <button class="tabBtn rounded-xl px-4 py-2 text-sm bg-slate-100 hover:bg-slate-200" data-tab="tab-territorial">Territorial</button>
+        <button class="tabBtn rounded-xl px-4 py-2 text-sm bg-slate-100 hover:bg-slate-200" data-tab="tab-casos">Casos y riesgo</button>
+        <button class="tabBtn rounded-xl px-4 py-2 text-sm bg-slate-100 hover:bg-slate-200" data-tab="tab-calidad">Calidad del dato</button>
+        <button class="tabBtn rounded-xl px-4 py-2 text-sm bg-slate-100 hover:bg-slate-200" data-tab="tab-auditoria">Auditoría</button>
+      </div>
+    </section>
+
+    <!-- TAB: Ejecutivo -->
+    <section id="tab-ejecutivo" class="tabPane space-y-6">
+      <!-- KPIs -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-3">
+        <div class="kpi rounded-2xl bg-white p-4">
+          <div class="text-xs text-slate-500">PAM activos (seguimiento)</div>
+          <div id="kpiActivos" class="text-2xl font-semibold mt-1">–</div>
+          <div id="kpiActivosNote" class="text-xs text-slate-500 mt-2">Casos activos</div>
+        </div>
+        <div class="kpi rounded-2xl bg-white p-4">
+          <div class="text-xs text-slate-500">Llamadas programadas (hoy)</div>
+          <div id="kpiProgHoy" class="text-2xl font-semibold mt-1">–</div>
+          <div id="kpiProgHoyNote" class="text-xs text-slate-500 mt-2">Agenda diaria</div>
+        </div>
+        <div class="kpi rounded-2xl bg-white p-4">
+          <div class="text-xs text-slate-500">% llamadas efectivas</div>
+          <div id="kpiEfectivas" class="text-2xl font-semibold mt-1">–</div>
+          <div id="kpiEfectivasNote" class="text-xs text-slate-500 mt-2">Realizadas / programadas</div>
+        </div>
+        <div class="kpi rounded-2xl bg-white p-4">
+          <div class="text-xs text-slate-500">Alertas activas</div>
+          <div id="kpiAlertasAct" class="text-2xl font-semibold mt-1">–</div>
+          <div id="kpiAlertasActNote" class="text-xs text-slate-500 mt-2">Abiertas / En proceso</div>
+        </div>
+        <div class="kpi rounded-2xl bg-white p-4">
+          <div class="text-xs text-slate-500">% alertas cerradas a tiempo</div>
+          <div id="kpiCierrePlazo" class="text-2xl font-semibold mt-1">–</div>
+          <div id="kpiCierrePlazoNote" class="text-xs text-slate-500 mt-2">Dentro del SLA</div>
+        </div>
+        <div class="kpi rounded-2xl bg-white p-4">
+          <div class="text-xs text-slate-500">Alertas vencidas</div>
+          <div id="kpiVencidas" class="text-2xl font-semibold mt-1">–</div>
+          <div id="kpiVencidasNote" class="text-xs text-slate-500 mt-2">Backlog crítico</div>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+        <div class="bg-white card rounded-2xl p-4 lg:col-span-2">
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="font-semibold">Tendencia semanal</div>
+              <div class="text-xs text-slate-500">Llamadas efectivas y alertas (últimos 7 días)</div>
+            </div>
+            <span class="chip rounded-full px-3 py-1 text-xs bg-slate-50">Drill-down disponible en “Casos y riesgo”</span>
+          </div>
+          <canvas id="chartTrend" height="110" class="mt-3 w-full"></canvas>
+        </div>
+
+        <div class="bg-white card rounded-2xl p-4">
+          <div class="font-semibold">Semáforos de gestión</div>
+          <div class="text-xs text-slate-500">Evaluación rápida contra metas</div>
+          <div class="mt-4 space-y-3" id="semaforos"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: Operativo -->
+    <section id="tab-operativo" class="tabPane hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+        <div class="bg-white card rounded-2xl p-4 lg:col-span-2">
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="font-semibold">Cola operativa del día</div>
+              <div class="text-xs text-slate-500">Pendientes, reprogramadas y no contestadas recurrentes</div>
+            </div>
+            <button class="rounded-lg px-3 py-2 text-sm bg-slate-900 text-white hover:bg-slate-800" onclick="exportCSV(view_operativo,'cola_operativa.csv')">
+              Exportar cola
+            </button>
+          </div>
+
+          <div class="mt-3 overflow-auto table-sticky rounded-xl border">
+            <table class="min-w-full text-sm">
+              <thead class="bg-slate-900 text-white">
+                <tr>
+                  <th class="text-left px-3 py-2">PAM</th>
+                  <th class="text-left px-3 py-2">DNI</th>
+                  <th class="text-left px-3 py-2">Territorio</th>
+                  <th class="text-left px-3 py-2">Próx. llamada</th>
+                  <th class="text-left px-3 py-2">Estado llamada</th>
+                  <th class="text-left px-3 py-2">Riesgo</th>
+                  <th class="text-left px-3 py-2">Acción</th>
+                </tr>
+              </thead>
+              <tbody id="tblCola" class="bg-white"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bg-white card rounded-2xl p-4">
+          <div class="font-semibold">Riesgos críticos (SLA)</div>
+          <div class="text-xs text-slate-500">Alertas alto riesgo sin primera acción / por vencer</div>
+
+          <div class="mt-3 space-y-2" id="riesgosCriticos"></div>
+
+          <div class="mt-6">
+            <div class="font-semibold">Desempeño (top operadores)</div>
+            <div class="text-xs text-slate-500">Productividad y efectividad</div>
+            <div class="mt-3 space-y-2" id="rankingOps"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: Territorial -->
+    <section id="tab-territorial" class="tabPane hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+        <div class="bg-white card rounded-2xl p-4 lg:col-span-2">
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="font-semibold">Vista territorial (resumen)</div>
+              <div class="text-xs text-slate-500">PAM activos, alertas y efectividad por distrito</div>
+            </div>
+            <button class="rounded-lg px-3 py-2 text-sm bg-slate-900 text-white hover:bg-slate-800" onclick="exportCSV(view_territorial,'territorial.csv')">
+              Exportar territorial
+            </button>
+          </div>
+
+          <div class="mt-3 overflow-auto table-sticky rounded-xl border">
+            <table class="min-w-full text-sm">
+              <thead class="bg-slate-900 text-white">
+                <tr>
+                  <th class="text-left px-3 py-2">Departamento</th>
+                  <th class="text-left px-3 py-2">Provincia</th>
+                  <th class="text-left px-3 py-2">Distrito</th>
+                  <th class="text-left px-3 py-2">PAM activos</th>
+                  <th class="text-left px-3 py-2">% efectivas</th>
+                  <th class="text-left px-3 py-2">Alertas activas</th>
+                  <th class="text-left px-3 py-2">Riesgo alto</th>
+                </tr>
+              </thead>
+              <tbody id="tblTerritorial" class="bg-white"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bg-white card rounded-2xl p-4">
+          <div class="font-semibold">Mapa conceptual (placeholder)</div>
+          <div class="text-xs text-slate-500">Para TI: integrar mapa real (Leaflet/GeoJSON)</div>
+
+          <div class="mt-3 rounded-xl bg-slate-50 border p-4">
+            <div class="text-sm font-medium">Recomendación técnica</div>
+            <div class="text-xs text-slate-600 mt-1">
+              Implementar mapa interactivo con GeoJSON de Perú (distritos) y capas por:
+              PAM activos, alertas activas, riesgo alto, derivaciones.
+            </div>
+            <div class="mt-3 text-xs text-slate-500">
+              En esta versión, el detalle territorial se gestiona por tabla y filtros.
+            </div>
+          </div>
+
+          <div class="mt-6">
+            <div class="font-semibold">Brechas (piloto)</div>
+            <div class="text-xs text-slate-500">Ejemplo: PAM por distrito / IPRESS por distrito</div>
+            <div class="mt-3 space-y-2" id="brechas"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: Casos y riesgo -->
+    <section id="tab-casos" class="tabPane hidden space-y-6">
+      <div class="bg-white card rounded-2xl p-4">
+        <div class="flex items-center justify-between gap-3 flex-wrap">
+          <div>
+            <div class="font-semibold">Explorador de casos</div>
+            <div class="text-xs text-slate-500">Drill-down: del caso al historial, alertas y bitácora</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button class="rounded-lg px-3 py-2 text-sm bg-slate-900 text-white hover:bg-slate-800" onclick="exportCSV(view_casos,'casos.csv')">
+              Exportar casos
+            </button>
+            <button class="rounded-lg px-3 py-2 text-sm bg-slate-100 hover:bg-slate-200" onclick="openModalHelp()">
+              Criterios (SLA)
+            </button>
+          </div>
+        </div>
+
+        <div class="mt-3 overflow-auto table-sticky rounded-xl border">
+          <table class="min-w-full text-sm">
+            <thead class="bg-slate-900 text-white">
+              <tr>
+                <th class="text-left px-3 py-2">ID</th>
+                <th class="text-left px-3 py-2">Nombre</th>
+                <th class="text-left px-3 py-2">DNI</th>
+                <th class="text-left px-3 py-2">Territorio</th>
+                <th class="text-left px-3 py-2">Riesgo</th>
+                <th class="text-left px-3 py-2">Estado caso</th>
+                <th class="text-left px-3 py-2">Última llamada</th>
+                <th class="text-left px-3 py-2">Próx. llamada</th>
+                <th class="text-left px-3 py-2">Alertas</th>
+                <th class="text-left px-3 py-2">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tblCasos" class="bg-white"></tbody>
+          </table>
+        </div>
+
+        <div class="mt-4 text-xs text-slate-500">
+          Nota: “Alertas” muestra conteo y estado dominante. El detalle abre historial del caso.
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: Calidad del dato -->
+    <section id="tab-calidad" class="tabPane hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+        <div class="bg-white card rounded-2xl p-4 lg:col-span-2">
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="font-semibold">Calidad del dato (integridad)</div>
+              <div class="text-xs text-slate-500">Campos obligatorios, consistencia y completitud</div>
+            </div>
+            <button class="rounded-lg px-3 py-2 text-sm bg-slate-900 text-white hover:bg-slate-800" onclick="exportCSV(view_calidad_det,'calidad_detalle.csv')">
+              Exportar detalle
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 mt-4" id="qualityCards"></div>
+
+          <div class="mt-4 overflow-auto table-sticky rounded-xl border">
+            <table class="min-w-full text-sm">
+              <thead class="bg-slate-900 text-white">
+                <tr>
+                  <th class="text-left px-3 py-2">ID</th>
+                  <th class="text-left px-3 py-2">PAM</th>
+                  <th class="text-left px-3 py-2">DNI válido</th>
+                  <th class="text-left px-3 py-2">Teléfono válido</th>
+                  <th class="text-left px-3 py-2">Consentimiento</th>
+                  <th class="text-left px-3 py-2">Evaluación completa</th>
+                  <th class="text-left px-3 py-2">Llamada con duración</th>
+                  <th class="text-left px-3 py-2">Observación</th>
+                </tr>
+              </thead>
+              <tbody id="tblCalidad" class="bg-white"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bg-white card rounded-2xl p-4">
+          <div class="font-semibold">Recomendaciones operativas</div>
+          <div class="text-xs text-slate-500">Acciones sugeridas por hallazgos</div>
+
+          <div class="mt-4 space-y-3 text-sm" id="qualityReco"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: Auditoría -->
+    <section id="tab-auditoria" class="tabPane hidden space-y-6">
+      <div class="bg-white card rounded-2xl p-4">
+        <div class="flex items-center justify-between gap-3 flex-wrap">
+          <div>
+            <div class="font-semibold">Auditoría y trazabilidad</div>
+            <div class="text-xs text-slate-500">Logs por acción (quién, cuándo, qué)</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="fLog" class="rounded-lg border px-3 py-2 text-sm bg-white w-80" placeholder="Buscar en logs (DNI, acción, usuario)"/>
+            <button class="rounded-lg px-3 py-2 text-sm bg-slate-900 text-white hover:bg-slate-800" onclick="renderAll()">
+              Filtrar
+            </button>
+            <button class="rounded-lg px-3 py-2 text-sm bg-slate-100 hover:bg-slate-200" onclick="exportCSV(view_logs,'logs.csv')">
+              Exportar logs
+            </button>
+          </div>
+        </div>
+
+        <div class="mt-3 overflow-auto table-sticky rounded-xl border">
+          <table class="min-w-full text-sm">
+            <thead class="bg-slate-900 text-white">
+              <tr>
+                <th class="text-left px-3 py-2">Fecha</th>
+                <th class="text-left px-3 py-2">Usuario</th>
+                <th class="text-left px-3 py-2">Acción</th>
+                <th class="text-left px-3 py-2">Entidad</th>
+                <th class="text-left px-3 py-2">ID</th>
+                <th class="text-left px-3 py-2">Detalle</th>
+              </tr>
+            </thead>
+            <tbody id="tblLogs" class="bg-white"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Modal: Caso -->
+    <div id="modalCase" class="fixed inset-0 hidden items-center justify-center bg-black/40 z-50 p-4">
+      <div class="bg-white rounded-2xl w-full max-w-3xl card">
+        <div class="p-4 border-b flex items-start gap-3">
+          <div class="flex-1">
+            <div id="mTitle" class="font-semibold text-lg">Detalle de caso</div>
+            <div id="mSub" class="text-xs text-slate-500">–</div>
+          </div>
+          <button class="rounded-lg px-3 py-2 text-sm bg-slate-100 hover:bg-slate-200" onclick="closeModal('modalCase')">Cerrar</button>
+        </div>
+
+        <div class="p-4 space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div class="rounded-xl bg-slate-50 border p-3">
+              <div class="text-xs text-slate-500">Riesgo / frecuencia</div>
+              <div id="mRiesgo" class="font-semibold mt-1">–</div>
+            </div>
+            <div class="rounded-xl bg-slate-50 border p-3">
+              <div class="text-xs text-slate-500">Última llamada</div>
+              <div id="mUltLlam" class="font-semibold mt-1">–</div>
+            </div>
+            <div class="rounded-xl bg-slate-50 border p-3">
+              <div class="text-xs text-slate-500">Próxima llamada</div>
+              <div id="mProxLlam" class="font-semibold mt-1">–</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="rounded-xl border p-3">
+              <div class="font-semibold">Resumen evaluación (línea de base)</div>
+              <div id="mEval" class="text-sm text-slate-700 mt-2 leading-6">–</div>
+            </div>
+            <div class="rounded-xl border p-3">
+              <div class="font-semibold">Alertas asociadas</div>
+              <div id="mAlertas" class="text-sm text-slate-700 mt-2 space-y-2">–</div>
+            </div>
+          </div>
+
+          <div class="rounded-xl border p-3">
+            <div class="font-semibold">Bitácora de acciones</div>
+            <div id="mLogs" class="mt-2 text-sm text-slate-700 space-y-2 max-h-56 overflow-auto"></div>
+          </div>
+        </div>
+
+        <div class="p-4 border-t flex items-center gap-2 justify-end">
+          <button class="rounded-lg px-3 py-2 text-sm bg-slate-100 hover:bg-slate-200" onclick="addActionToSelectedCase('Registrar acción','Seguimiento registrado desde monitoreo')">
+            Registrar acción
+          </button>
+          <button class="rounded-lg px-3 py-2 text-sm bg-rose-600 text-white hover:bg-rose-700" onclick="addActionToSelectedCase('Escalar caso','Escalamiento recomendado por monitoreo')">
+            Escalar caso
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: Help -->
+    <div id="modalHelp" class="fixed inset-0 hidden items-center justify-center bg-black/40 z-50 p-4">
+      <div class="bg-white rounded-2xl w-full max-w-2xl card">
+        <div class="p-4 border-b flex items-start gap-3">
+          <div class="flex-1">
+            <div class="font-semibold text-lg">Criterios de SLA (plazos)</div>
+            <div class="text-xs text-slate-500">Guía para monitoreo y control</div>
+          </div>
+          <button class="rounded-lg px-3 py-2 text-sm bg-slate-100 hover:bg-slate-200" onclick="closeModal('modalHelp')">Cerrar</button>
+        </div>
+        <div class="p-4 text-sm text-slate-700 leading-6 space-y-3">
+          <div class="rounded-xl bg-slate-50 border p-3">
+            <div class="font-semibold">Definiciones</div>
+            <ul class="list-disc pl-5 mt-2">
+              <li><b>Alerta activa</b>: Abierta o En proceso.</li>
+              <li><b>Cerrada a tiempo</b>: cerrada antes del vencimiento del SLA según nivel de riesgo.</li>
+              <li><b>Vencida</b>: supera SLA y sigue activa.</li>
+            </ul>
+          </div>
+          <div class="rounded-xl bg-slate-50 border p-3">
+            <div class="font-semibold">SLA sugeridos (parametrizables)</div>
+            <ul class="list-disc pl-5 mt-2">
+              <li><b>Riesgo Alto</b>: atender/accionar ≤ 24 horas.</li>
+              <li><b>Riesgo Medio</b>: atender/accionar ≤ 72 horas.</li>
+              <li><b>Riesgo Bajo</b>: atender/accionar ≤ 7 días.</li>
+            </ul>
+          </div>
+          <div class="rounded-xl bg-slate-50 border p-3">
+            <div class="font-semibold">Tendencia de riesgo</div>
+            <p class="mt-2">
+              Se refiere al cambio del nivel de riesgo del caso en el tiempo (sube, baja o se mantiene)
+              comparando la evaluación (línea de base) con seguimientos posteriores.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    /***********************
+     * 0) Utilidades
+     ***********************/
+    const $ = (id) => document.getElementById(id);
+    const fmt = (d) => new Date(d).toLocaleDateString('es-PE');
+    const nowISO = () => new Date().toISOString();
+    const daysBetween = (a,b) => Math.floor((new Date(b) - new Date(a)) / (1000*60*60*24));
+
+    function setClock(){
+      const d = new Date();
+      $("clock").textContent = d.toLocaleString("es-PE", { dateStyle: "medium", timeStyle: "short" });
+    }
+    setInterval(setClock, 1000 * 20);
+    setClock();
+
+    function openModal(id){ $(id).classList.remove("hidden"); $(id).classList.add("flex"); }
+    function closeModal(id){ $(id).classList.add("hidden"); $(id).classList.remove("flex"); }
+
+    function badge(text, kind){
+      const base = "inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium";
+      const map = {
+        Alto: base+" bg-rose-50 text-rose-700 border border-rose-200",
+        Medio: base+" bg-amber-50 text-amber-700 border border-amber-200",
+        Bajo: base+" bg-emerald-50 text-emerald-700 border border-emerald-200",
+        Activo: base+" bg-sky-50 text-sky-700 border border-sky-200",
+        Cerrado: base+" bg-slate-100 text-slate-700 border border-slate-200",
+        "Abierta": base+" bg-rose-50 text-rose-700 border border-rose-200",
+        "En proceso": base+" bg-amber-50 text-amber-700 border border-amber-200",
+        "Cerrada": base+" bg-emerald-50 text-emerald-700 border border-emerald-200",
+        "Vencida": base+" bg-slate-900 text-white border border-slate-900"
+      };
+      return `<span class="${map[kind] || (base+' bg-slate-50 text-slate-700 border border-slate-200')}">${text}</span>`;
+    }
+
+    /***********************
+     * 1) Datos (mock)
+     *    Reemplazar por API/BD
+     ***********************/
+    const SLA_HOURS = { Alto: 24, Medio: 72, Bajo: 24*7 };
+
+    const people = [
+      { id:"SIRCIAM-001", dni:"08234567", nombre:"María Elena Rodríguez Pérez", dep:"Lima", prov:"Lima", dist:"San Juan de Lurigancho", tel:"987654321" },
+      { id:"SIRCIAM-003", dni:"06789012", nombre:"Rosa Amelia Quispe Huamán", dep:"Cusco", prov:"Cusco", dist:"Wanchaq", tel:"943210987" },
+      { id:"SIRCIAM-030", dni:"09963741", nombre:"Bruno César Valdivia Paredes", dep:"Lima", prov:"Lima", dist:"Jesús María", tel:"954741852" },
+      { id:"SIRCIAM-044", dni:"07654321", nombre:"Nelly Carmen Vargas Ríos", dep:"Junín", prov:"Huancayo", dist:"El Tambo", tel:"991220334" },
+      { id:"SIRCIAM-052", dni:"04123456", nombre:"Ángel Martín Cárdenas Soto", dep:"Lima", prov:"Lima", dist:"Comas", tel:"980112233" },
+    ];
+
+    const cases = [
+      { caseId:"CASE-1001", personId:"SIRCIAM-001", estadoCaso:"Activo", riesgo:"Medio", frecuencia:"Quincenal",
+        evalFecha:"2025-12-17", evalResumen:"Evaluación multidimensional completa. Barthel 95, Lubben 27, soledad 4 pts. Requiere acompañamiento emocional y monitoreo social.",
+        ultimaLlamada:"2025-12-17", proxLlamada:"2025-12-31", operador:"Joel Antay", ule:"Lima Norte"
+      },
+      { caseId:"CASE-1002", personId:"SIRCIAM-003", estadoCaso:"Activo", riesgo:"Bajo", frecuencia:"Mensual",
+        evalFecha:"2025-12-17", evalResumen:"Riesgo bajo. Red de soporte presente, sin eventos críticos. Seguimiento preventivo.",
+        ultimaLlamada:"2025-12-17", proxLlamada:"2026-01-17", operador:"Operador 2", ule:"Cusco"
+      },
+      { caseId:"CASE-1003", personId:"SIRCIAM-030", estadoCaso:"Activo", riesgo:"Alto", frecuencia:"Semanal",
+        evalFecha:"2025-12-17", evalResumen:"Riesgo alto por salud y aislamiento. Requiere seguimiento intensivo y articulación con servicios.",
+        ultimaLlamada:"2025-12-17", proxLlamada:"2025-12-24", operador:"Operador 3", ule:"Lima Centro"
+      },
+      { caseId:"CASE-1004", personId:"SIRCIAM-044", estadoCaso:"Cerrado", riesgo:"Medio", frecuencia:"Quincenal",
+        evalFecha:"2025-11-10", evalResumen:"Caso cerrado por estabilización. Mantener monitoreo comunitario si reingresa.",
+        ultimaLlamada:"2025-11-24", proxLlamada:"", operador:"Operador 1", ule:"Junín"
+      },
+      { caseId:"CASE-1005", personId:"SIRCIAM-052", estadoCaso:"Activo", riesgo:"Medio", frecuencia:"Quincenal",
+        evalFecha:"2025-12-01", evalResumen:"Riesgo medio por red limitada. Requiere refuerzo de soporte y seguimiento.",
+        ultimaLlamada:"2025-12-10", proxLlamada:"2025-12-24", operador:"Operador 2", ule:"Lima Norte"
+      },
+    ];
+
+    const calls = [
+      // fecha, estado: Pendiente / Realizada / No contestada / Reprogramada
+      { caseId:"CASE-1001", fecha:"2025-12-17", estado:"Realizada", efectiva:true, durMin:10 },
+      { caseId:"CASE-1001", fecha:"2025-12-31", estado:"Pendiente", efectiva:false, durMin:0 },
+
+      { caseId:"CASE-1002", fecha:"2025-12-17", estado:"Realizada", efectiva:true, durMin:20 },
+      { caseId:"CASE-1002", fecha:"2026-01-17", estado:"Pendiente", efectiva:false, durMin:0 },
+
+      { caseId:"CASE-1003", fecha:"2025-12-17", estado:"Realizada", efectiva:true, durMin:15 },
+      { caseId:"CASE-1003", fecha:"2025-12-24", estado:"Pendiente", efectiva:false, durMin:0 },
+
+      { caseId:"CASE-1005", fecha:"2025-12-10", estado:"Realizada", efectiva:true, durMin:12 },
+      { caseId:"CASE-1005", fecha:"2025-12-24", estado:"Pendiente", efectiva:false, durMin:0 },
+    ];
+
+    const alerts = [
+      // vencimiento calculado según SLA
+      { alertId:"ALT-9001", caseId:"CASE-1003", tipo:"Salud", nivel:"Alto", estado:"Abierta", creada:"2025-12-17T10:10:00Z", primeraAccion:false, cerrada:null },
+      { alertId:"ALT-9002", caseId:"CASE-1001", tipo:"Emocional", nivel:"Medio", estado:"En proceso", creada:"2025-12-17T11:00:00Z", primeraAccion:true, cerrada:null },
+      { alertId:"ALT-9003", caseId:"CASE-1005", tipo:"Abandono", nivel:"Medio", estado:"Cerrada", creada:"2025-12-01T15:00:00Z", primeraAccion:true, cerrada:"2025-12-02T12:00:00Z" },
+      { alertId:"ALT-9004", caseId:"CASE-1002", tipo:"Necesidades básicas", nivel:"Bajo", estado:"Vencida", creada:"2025-11-20T12:00:00Z", primeraAccion:false, cerrada:null },
+    ];
+
+    const logs = [
+      { ts:"2025-12-17T15:20:00Z", user:"Joel Antay", action:"Cierra evaluación", entity:"Caso", id:"CASE-1001", detail:"Evaluación completa, riesgo medio, plan quincenal" },
+      { ts:"2025-12-17T15:25:00Z", user:"Joel Antay", action:"Genera alerta", entity:"Alerta", id:"ALT-9002", detail:"Tipo emocional, nivel medio, se asigna seguimiento" },
+      { ts:"2025-12-17T10:10:00Z", user:"Operador 3", action:"Genera alerta", entity:"Alerta", id:"ALT-9001", detail:"Tipo salud, nivel alto, se activa SLA 24h" },
+      { ts:"2025-12-02T12:00:00Z", user:"Operador 2", action:"Cierra alerta", entity:"Alerta", id:"ALT-9003", detail:"Cierre con evidencia de derivación atendida" },
+      { ts:"2025-11-21T10:00:00Z", user:"Operador 2", action:"Registra llamada no contestada", entity:"Llamada", id:"CASE-1002", detail:"No contesta, reprogramar" },
+    ];
+
+    // Brechas (ejemplo)
+    const ipressByDistrito = {
+      "San Juan de Lurigancho": 120,
+      "Jesús María": 25,
+      "Comas": 70,
+      "Wanchaq": 30,
+      "El Tambo": 22
+    };
+
+    /***********************
+     * 2) Estado UI y filtros
+     ***********************/
+    const state = {
+      selectedCaseId: null,
+      filters: {
+        dep:"", prov:"", dist:"", dni:"", nombre:"",
+        riesgo:"", estadoCaso:"", estadoAlerta:"",
+        desde:"", hasta:"", logSearch:""
+      }
+    };
+
+    function populateGeoFilters(){
+      const deps = [...new Set(people.map(p=>p.dep))].sort();
+      $("fDepartamento").innerHTML = `<option value="">Departamento (Todos)</option>` + deps.map(d=>`<option>${d}</option>`).join("");
+      // provincia/distrito se llenan dinámicamente según dep/prov
+      syncProvinciaDistrito();
+    }
+
+    function syncProvinciaDistrito(){
+      const dep = $("fDepartamento").value;
+      const provSel = $("fProvincia").value;
+      const provs = [...new Set(people.filter(p=>!dep || p.dep===dep).map(p=>p.prov))].sort();
+      $("fProvincia").innerHTML = `<option value="">Provincia (Todas)</option>` + provs.map(p=>`<option>${p}</option>`).join("");
+
+      const prov = provSel && provs.includes(provSel) ? provSel : $("fProvincia").value;
+      const dists = [...new Set(people.filter(p=>(!dep || p.dep===dep) && (!prov || p.prov===prov)).map(p=>p.dist))].sort();
+      $("fDistrito").innerHTML = `<option value="">Distrito (Todos)</option>` + dists.map(d=>`<option>${d}</option>`).join("");
+    }
+
+    $("fDepartamento").addEventListener("change", syncProvinciaDistrito);
+    $("fProvincia").addEventListener("change", syncProvinciaDistrito);
+
+    function readFilters(){
+      state.filters.dep = $("fDepartamento").value.trim();
+      state.filters.prov = $("fProvincia").value.trim();
+      state.filters.dist = $("fDistrito").value.trim();
+      state.filters.riesgo = $("fRiesgo").value.trim();
+      state.filters.estadoCaso = $("fEstadoCaso").value.trim();
+      state.filters.estadoAlerta = $("fEstadoAlerta").value.trim();
+      state.filters.dni = $("fDNI").value.trim();
+      state.filters.nombre = $("fNombre").value.trim().toLowerCase();
+      state.filters.desde = $("fDesde").value;
+      state.filters.hasta = $("fHasta").value;
+      state.filters.logSearch = $("fLog") ? $("fLog").value.trim().toLowerCase() : "";
+    }
+
+    function clearFilters(){
+      ["fDepartamento","fProvincia","fDistrito","fRiesgo","fEstadoCaso","fEstadoAlerta","fDNI","fNombre","fDesde","fHasta"].forEach(id=>{
+        const el = $(id);
+        if(!el) return;
+        el.value = "";
+      });
+      syncProvinciaDistrito();
+      readFilters();
+      renderAll();
+    }
+
+    $("btnAplicar").addEventListener("click", ()=>{ readFilters(); renderAll(); });
+    $("btnLimpiar").addEventListener("click", clearFilters);
+
+    /***********************
+     * 3) Vistas derivadas (para export)
+     ***********************/
+    let view_operativo = [];
+    let view_territorial = [];
+    let view_casos = [];
+    let view_calidad_det = [];
+    let view_logs = [];
+
+    /***********************
+     * 4) Filtrado base
+     ***********************/
+    function joinCasePerson(c){
+      const p = people.find(x=>x.id===c.personId);
+      return { ...c, person: p };
+    }
+
+    function filterCases(){
+      const f = state.filters;
+      let rows = cases.map(joinCasePerson);
+
+      if (f.dep) rows = rows.filter(r=>r.person.dep===f.dep);
+      if (f.prov) rows = rows.filter(r=>r.person.prov===f.prov);
+      if (f.dist) rows = rows.filter(r=>r.person.dist===f.dist);
+      if (f.riesgo) rows = rows.filter(r=>r.riesgo===f.riesgo);
+      if (f.estadoCaso) rows = rows.filter(r=>r.estadoCaso===f.estadoCaso);
+
+      if (f.dni) rows = rows.filter(r=>r.person.dni.includes(f.dni));
+      if (f.nombre) rows = rows.filter(r=>r.person.nombre.toLowerCase().includes(f.nombre));
+
+      // rango fecha aplica a evalFecha o ultimaLlamada (según disponibilidad)
+      if (f.desde) rows = rows.filter(r => new Date(r.evalFecha) >= new Date(f.desde));
+      if (f.hasta) rows = rows.filter(r => new Date(r.evalFecha) <= new Date(f.hasta));
+
+      // filtro por estado alerta: se aplica si el caso tiene alguna alerta de ese estado
+      if (f.estadoAlerta){
+        rows = rows.filter(r=>{
+          const a = alerts.filter(x=>x.caseId===r.caseId);
+          return a.some(x=>x.estado===f.estadoAlerta);
+        });
+      }
+
+      return rows;
+    }
+
+    function filterAlertsByCase(caseId){
+      let a = alerts.filter(x=>x.caseId===caseId);
+      const f = state.filters;
+      if (f.estadoAlerta) a = a.filter(x=>x.estado===f.estadoAlerta);
+      if (f.riesgo) a = a.filter(x=>x.nivel===f.riesgo);
+      return a;
+    }
+
+    /***********************
+     * 5) KPIs / Semáforos
+     ***********************/
+    function computeKPIs(rows){
+      const activos = rows.filter(r=>r.estadoCaso==="Activo").length;
+
+      // Hoy: en mock tomamos como hoy la fecha del sistema
+      const today = new Date();
+      const todayISO = today.toISOString().slice(0,10);
+
+      const callsToday = calls.filter(c=>c.fecha===todayISO);
+      const progHoy = callsToday.filter(c=>["Pendiente","Reprogramada","Realizada","No contestada"].includes(c.estado)).length || 0;
+
+      // % efectivas (en rango): programadas vs efectivas
+      const callsIn = calls.filter(c=>{
+        // si hay filtros de fecha, aplicarlos
+        const f = state.filters;
+        if (f.desde && new Date(c.fecha) < new Date(f.desde)) return false;
+        if (f.hasta && new Date(c.fecha) > new Date(f.hasta)) return false;
+        return true;
+      });
+
+      const programmed = callsIn.length;
+      const effective = callsIn.filter(c=>c.efectiva).length;
+      const pctEfect = programmed ? Math.round((effective/programmed)*100) : 0;
+
+      // Alertas: activas / vencidas / cierre a tiempo
+      const allAlertsInCases = alerts.filter(a=>rows.some(r=>r.caseId===a.caseId));
+      const activas = allAlertsInCases.filter(a=>a.estado==="Abierta" || a.estado==="En proceso").length;
+      const vencidas = allAlertsInCases.filter(a=>a.estado==="Vencida").length;
+
+      // cerradas a tiempo (SLA por nivel)
+      const cerradas = allAlertsInCases.filter(a=>a.estado==="Cerrada" && a.cerrada);
+      const cerradasATiempo = cerradas.filter(a=>{
+        const hrs = SLA_HOURS[a.nivel] ?? 72;
+        const created = new Date(a.creada).getTime();
+        const closed = new Date(a.cerrada).getTime();
+        return (closed - created) <= hrs*3600*1000;
+      });
+      const pctCierre = cerradas.length ? Math.round((cerradasATiempo.length/cerradas.length)*100) : 100;
+
+      return { activos, progHoy, pctEfect, activas, vencidas, pctCierre };
+    }
+
+    function renderSemaforos(kpis){
+      const targets = [
+        { label:"% llamadas efectivas", value:kpis.pctEfect, good:80, warn:65, unit:"%" },
+        { label:"% alertas cerradas a tiempo", value:kpis.pctCierre, good:90, warn:80, unit:"%" },
+        { label:"Alertas vencidas", value:kpis.vencidas, good:0, warn:2, unit:"" },
+      ];
+
+      const el = $("semaforos");
+      el.innerHTML = targets.map(t=>{
+        let status="bg-emerald-50 text-emerald-700 border-emerald-200", tag="OK";
+        if (t.label==="Alertas vencidas"){
+          if (t.value>t.warn){ status="bg-rose-50 text-rose-700 border-rose-200"; tag="Crítico"; }
+          else if (t.value>t.good){ status="bg-amber-50 text-amber-700 border-amber-200"; tag="Alerta"; }
+        } else {
+          if (t.value<t.warn){ status="bg-rose-50 text-rose-700 border-rose-200"; tag="Crítico"; }
+          else if (t.value<t.good){ status="bg-amber-50 text-amber-700 border-amber-200"; tag="Alerta"; }
+        }
+        return `
+          <div class="rounded-xl border p-3 ${status}">
+            <div class="flex items-center justify-between">
+              <div class="text-sm font-semibold">${t.label}</div>
+              <span class="text-xs font-medium">${tag}</span>
+            </div>
+            <div class="mt-1 text-2xl font-semibold">${t.value}${t.unit}</div>
+            <div class="text-xs mt-1 opacity-80">Meta: ${t.label==="Alertas vencidas" ? "0" : t.good + t.unit}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    /***********************
+     * 6) Charts simples (canvas)
+     ***********************/
+    function drawTrendChart(){
+      const canvas = $("chartTrend");
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width = canvas.clientWidth * devicePixelRatio;
+      const h = canvas.height = 110 * devicePixelRatio;
+      ctx.clearRect(0,0,w,h);
+
+      // últimos 7 días
+      const days = [];
+      for(let i=6;i>=0;i--){
+        const d = new Date();
+        d.setDate(d.getDate()-i);
+        days.push(d.toISOString().slice(0,10));
+      }
+
+      const effectiveByDay = days.map(day => calls.filter(c=>c.fecha===day && c.efectiva).length);
+      const alertsByDay = days.map(day => alerts.filter(a => a.creada.slice(0,10)===day).length);
+
+      const maxY = Math.max(1, ...effectiveByDay, ...alertsByDay);
+      const pad = 10 * devicePixelRatio;
+
+      // grid
+      ctx.globalAlpha = 0.6;
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 1 * devicePixelRatio;
+      for(let i=0;i<4;i++){
+        const y = pad + i*( (h-2*pad)/3 );
+        ctx.beginPath();
+        ctx.moveTo(pad,y);
+        ctx.lineTo(w-pad,y);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
+      function plotLine(arr, color){
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2 * devicePixelRatio;
+        ctx.beginPath();
+        arr.forEach((v, idx)=>{
+          const x = pad + idx*((w-2*pad)/(arr.length-1));
+          const y = h-pad - (v/maxY)*(h-2*pad);
+          if(idx===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+        });
+        ctx.stroke();
+
+        // points
+        ctx.fillStyle = color;
+        arr.forEach((v, idx)=>{
+          const x = pad + idx*((w-2*pad)/(arr.length-1));
+          const y = h-pad - (v/maxY)*(h-2*pad);
+          ctx.beginPath();
+          ctx.arc(x,y, 2.5*devicePixelRatio, 0, Math.PI*2);
+          ctx.fill();
+        });
+      }
+
+      // No fijamos colores por política del entorno, así que usamos colores por defecto del navegador?
+      // En canvas hay que definir; usar grises distintos para evitar "estilos".
+      plotLine(effectiveByDay, "#0f172a"); // llamadas efectivas
+      plotLine(alertsByDay, "#64748b");    // alertas generadas
+
+      // labels
+      ctx.fillStyle = "#334155";
+      ctx.font = `${11*devicePixelRatio}px Inter`;
+      ctx.fillText("Llamadas efectivas (línea oscura)", pad, 12*devicePixelRatio);
+      ctx.fillText("Alertas generadas (línea gris)", pad, 26*devicePixelRatio);
+    }
+
+    /***********************
+     * 7) Render de tablas
+     ***********************/
+    function renderEjecutivo(rows){
+      const k = computeKPIs(rows);
+      $("kpiActivos").textContent = k.activos;
+      $("kpiProgHoy").textContent = k.progHoy;
+      $("kpiEfectivas").textContent = k.pctEfect + "%";
+      $("kpiAlertasAct").textContent = k.activas;
+      $("kpiCierrePlazo").textContent = k.pctCierre + "%";
+      $("kpiVencidas").textContent = k.vencidas;
+
+      renderSemaforos(k);
+      drawTrendChart();
+    }
+
+    function renderOperativo(rows){
+      // Cola: próximos contactos + estado llamada
+      const todayISO = new Date().toISOString().slice(0,10);
+      const cola = rows
+        .filter(r=>r.estadoCaso==="Activo")
+        .map(r=>{
+          const p = r.person;
+          const call = calls.find(c=>c.caseId===r.caseId && c.fecha===r.proxLlamada) || { estado:"Pendiente" };
+          return {
+            PAM: p.nombre, DNI: p.dni,
+            Territorio: `${p.dep} / ${p.prov} / ${p.dist}`,
+            ProximaLlamada: r.proxLlamada ? fmt(r.proxLlamada) : "—",
+            EstadoLlamada: call.estado || "Pendiente",
+            Riesgo: r.riesgo,
+            CaseId: r.caseId
+          };
+        })
+        .sort((a,b)=> (a.ProximaLlamada > b.ProximaLlamada ? 1 : -1));
+
+      view_operativo = cola;
+
+      $("tblCola").innerHTML = cola.map(x=>`
+        <tr class="border-t">
+          <td class="px-3 py-2">${x.PAM}</td>
+          <td class="px-3 py-2 mono">${x.DNI}</td>
+          <td class="px-3 py-2 text-slate-600">${x.Territorio}</td>
+          <td class="px-3 py-2">${x.ProximaLlamada}</td>
+          <td class="px-3 py-2">${badge(x.EstadoLlamada, x.EstadoLlamada==="Pendiente"?"Medio":"Bajo")}</td>
+          <td class="px-3 py-2">${badge(x.Riesgo, x.Riesgo)}</td>
+          <td class="px-3 py-2">
+            <button class="rounded-lg px-3 py-1.5 text-sm bg-slate-900 text-white hover:bg-slate-800" onclick="openCase('${x.CaseId}')">Ver</button>
+          </td>
+        </tr>
+      `).join("") || `<tr><td colspan="7" class="px-3 py-8 text-center text-slate-500">Sin resultados con los filtros actuales.</td></tr>`;
+
+      // Riesgos críticos: alto sin primera acción o por vencer
+      const allAlerts = alerts.filter(a=>rows.some(r=>r.caseId===a.caseId));
+      const crit = allAlerts.filter(a=>{
+        if (a.estado!=="Abierta" && a.estado!=="En proceso") return false;
+        if (a.nivel==="Alto" && !a.primeraAccion) return true;
+        // por vencer según SLA (últimas 6 horas)
+        const hrs = SLA_HOURS[a.nivel] ?? 72;
+        const created = new Date(a.creada).getTime();
+        const due = created + hrs*3600*1000;
+        const leftHrs = (due - Date.now())/3600/1000;
+        return leftHrs <= 6;
+      });
+
+      $("riesgosCriticos").innerHTML = crit.slice(0,6).map(a=>{
+        const c = cases.find(x=>x.caseId===a.caseId);
+        const p = people.find(x=>x.id===c.personId);
+        return `
+          <div class="rounded-xl border p-3 bg-slate-50">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-sm font-semibold">${p.nombre}</div>
+                <div class="text-xs text-slate-500">${p.dep} / ${p.prov} / ${p.dist}</div>
+              </div>
+              ${badge(a.estado, a.estado)}
+            </div>
+            <div class="mt-2 flex flex-wrap gap-2 items-center">
+              ${badge("Riesgo " + a.nivel, a.nivel)}
+              <span class="text-xs text-slate-600">Tipo: <b>${a.tipo}</b></span>
+              <span class="text-xs text-slate-600">Creada: <b>${fmt(a.creada)}</b></span>
+            </div>
+            <div class="mt-2">
+              <button class="rounded-lg px-3 py-1.5 text-sm bg-slate-900 text-white hover:bg-slate-800" onclick="openCase('${a.caseId}')">Abrir caso</button>
+            </div>
+          </div>
+        `;
+      }).join("") || `<div class="rounded-xl border p-3 text-sm text-slate-600 bg-slate-50">Sin riesgos críticos con los filtros actuales.</div>`;
+
+      // Ranking operadores (simple)
+      const byOp = {};
+      rows.filter(r=>r.estadoCaso==="Activo").forEach(r=>{
+        const op = r.operador || "—";
+        const opCalls = calls.filter(c=>c.caseId===r.caseId);
+        const eff = opCalls.filter(c=>c.efectiva).length;
+        const total = opCalls.length || 1;
+        byOp[op] = byOp[op] || { op, total:0, eff:0 };
+        byOp[op].total += total;
+        byOp[op].eff += eff;
+      });
+      const ranking = Object.values(byOp).map(x=>({ ...x, pct: Math.round((x.eff/x.total)*100) })).sort((a,b)=>b.pct-a.pct);
+
+      $("rankingOps").innerHTML = ranking.slice(0,5).map(r=>`
+        <div class="rounded-xl border p-3 bg-white">
+          <div class="flex items-center justify-between">
+            <div class="text-sm font-semibold">${r.op}</div>
+            <div class="text-sm font-semibold">${r.pct}%</div>
+          </div>
+          <div class="text-xs text-slate-500 mt-1">Efectivas: ${r.eff} / Total: ${r.total}</div>
+        </div>
+      `).join("") || `<div class="rounded-xl border p-3 text-sm text-slate-600 bg-slate-50">Sin datos suficientes.</div>`;
+    }
+
+    function renderTerritorial(rows){
+      // Agrupa por distrito
+      const map = {};
+      rows.filter(r=>r.estadoCaso==="Activo").forEach(r=>{
+        const p = r.person;
+        const key = `${p.dep}||${p.prov}||${p.dist}`;
+        map[key] = map[key] || { dep:p.dep, prov:p.prov, dist:p.dist, activos:0, eff:0, total:0, alertasAct:0, riesgoAlto:0 };
+        map[key].activos += 1;
+
+        const cals = calls.filter(c=>c.caseId===r.caseId);
+        map[key].total += cals.length;
+        map[key].eff += cals.filter(c=>c.efectiva).length;
+
+        const als = alerts.filter(a=>a.caseId===r.caseId && (a.estado==="Abierta" || a.estado==="En proceso"));
+        map[key].alertasAct += als.length;
+
+        if (r.riesgo==="Alto") map[key].riesgoAlto += 1;
+      });
+
+      const territorial = Object.values(map).map(x=>({
+        Departamento:x.dep, Provincia:x.prov, Distrito:x.dist,
+        PAM_Activos:x.activos,
+        Porc_Efectivas: x.total ? Math.round((x.eff/x.total)*100) : 0,
+        Alertas_Activas:x.alertasAct,
+        Riesgo_Alto:x.riesgoAlto
+      })).sort((a,b)=>b.Riesgo_Alto - a.Riesgo_Alto);
+
+      view_territorial = territorial;
+
+      $("tblTerritorial").innerHTML = territorial.map(r=>`
+        <tr class="border-t">
+          <td class="px-3 py-2">${r.Departamento}</td>
+          <td class="px-3 py-2">${r.Provincia}</td>
+          <td class="px-3 py-2">${r.Distrito}</td>
+          <td class="px-3 py-2 font-semibold">${r.PAM_Activos}</td>
+          <td class="px-3 py-2">${r.Porc_Efectivas}%</td>
+          <td class="px-3 py-2">${r.Alertas_Activas}</td>
+          <td class="px-3 py-2">${r.Riesgo_Alto}</td>
+        </tr>
+      `).join("") || `<tr><td colspan="7" class="px-3 py-8 text-center text-slate-500">Sin resultados con los filtros actuales.</td></tr>`;
+
+      // Brechas (PAM / IPRESS)
+      const brechas = territorial.slice(0,6).map(r=>{
+        const ip = ipressByDistrito[r.Distrito] ?? 0;
+        const ratio = ip ? (r.PAM_Activos / ip).toFixed(2) : "—";
+        return { Distrito:r.Distrito, PAM:r.PAM_Activos, IPRESS:ip, PAM_por_IPRESS:ratio };
+      });
+      $("brechas").innerHTML = brechas.map(b=>`
+        <div class="rounded-xl border p-3 bg-white">
+          <div class="flex items-center justify-between">
+            <div class="text-sm font-semibold">${b.Distrito}</div>
+            <div class="text-xs text-slate-500">PAM/IPRESS: <b>${b.PAM_por_IPRESS}</b></div>
+          </div>
+          <div class="text-xs text-slate-600 mt-1">PAM: ${b.PAM} • IPRESS: ${b.IPRESS}</div>
+        </div>
+      `).join("") || `<div class="rounded-xl border p-3 text-sm text-slate-600 bg-slate-50">Sin brechas calculables.</div>`;
+    }
+
+    function renderCasos(rows){
+      const out = rows.map(r=>{
+        const p = r.person;
+        const a = alerts.filter(x=>x.caseId===r.caseId);
+        const active = a.filter(x=>x.estado==="Abierta" || x.estado==="En proceso").length;
+        const venc = a.filter(x=>x.estado==="Vencida").length;
+        const dom = venc ? "Vencida" : (active ? "Activa" : (a.length ? "Cerrada" : "—"));
+        return {
+          ID:r.caseId, Nombre:p.nombre, DNI:p.dni,
+          Territorio:`${p.dep}/${p.prov}/${p.dist}`,
+          Riesgo:r.riesgo, EstadoCaso:r.estadoCaso,
+          UltimaLlamada:r.ultimaLlamada ? fmt(r.ultimaLlamada) : "—",
+          ProximaLlamada:r.proxLlamada ? fmt(r.proxLlamada) : "—",
+          Alertas:`${a.length} (Act:${active}, Ven:${venc})`,
+          CaseId:r.caseId
+        };
+      });
+      view_casos = out;
+
+      $("tblCasos").innerHTML = out.map(x=>`
+        <tr class="border-t">
+          <td class="px-3 py-2 mono">${x.ID}</td>
+          <td class="px-3 py-2">${x.Nombre}</td>
+          <td class="px-3 py-2 mono">${x.DNI}</td>
+          <td class="px-3 py-2 text-slate-600">${x.Territorio}</td>
+          <td class="px-3 py-2">${badge(x.Riesgo, x.Riesgo)}</td>
+          <td class="px-3 py-2">${badge(x.EstadoCaso, x.EstadoCaso)}</td>
+          <td class="px-3 py-2">${x.UltimaLlamada}</td>
+          <td class="px-3 py-2">${x.ProximaLlamada}</td>
+          <td class="px-3 py-2">${x.Alertas}</td>
+          <td class="px-3 py-2">
+            <button class="rounded-lg px-3 py-1.5 text-sm bg-slate-900 text-white hover:bg-slate-800" onclick="openCase('${x.CaseId}')">Ver</button>
+          </td>
+        </tr>
+      `).join("") || `<tr><td colspan="10" class="px-3 py-8 text-center text-slate-500">Sin resultados con los filtros actuales.</td></tr>`;
+    }
+
+    function renderCalidad(rows){
+      // reglas de calidad (mock):
+      const det = rows.map(r=>{
+        const p = r.person;
+        const dniOk = /^\d{8}$/.test(p.dni);
+        const telOk = /^\d{9}$/.test(p.tel || "");
+        const consentimiento = true; // en tu sistema es obligatorio
+        const evalCompleta = !!r.evalResumen && !!r.evalFecha && !!r.riesgo;
+        const hasDur = calls.some(c=>c.caseId===r.caseId && c.estado==="Realizada" && c.durMin>0);
+
+        let obs = [];
+        if(!dniOk) obs.push("DNI inválido");
+        if(!telOk) obs.push("Teléfono inválido");
+        if(!consentimiento) obs.push("Sin consentimiento");
+        if(!evalCompleta) obs.push("Evaluación incompleta");
+        if(!hasDur) obs.push("Llamadas sin duración");
+        if(!obs.length) obs.push("OK");
+
+        return {
+          ID:r.caseId,
+          PAM:p.nombre,
+          DNI_Valido:dniOk ? "Sí":"No",
+          Tel_Valido:telOk ? "Sí":"No",
+          Consentimiento:consentimiento ? "Sí":"No",
+          Evaluacion_Completa:evalCompleta ? "Sí":"No",
+          Llamada_con_Duracion:hasDur ? "Sí":"No",
+          Observacion:obs.join("; ")
+        };
+      });
+
+      view_calidad_det = det;
+
+      const pct = (arr, pred) => arr.length ? Math.round((arr.filter(pred).length/arr.length)*100) : 0;
+      const dniP = pct(det, x=>x.DNI_Valido==="Sí");
+      const telP = pct(det, x=>x.Tel_Valido==="Sí");
+      const evalP = pct(det, x=>x.Evaluacion_Completa==="Sí");
+      const durP = pct(det, x=>x.Llamada_con_Duracion==="Sí");
+
+      $("qualityCards").innerHTML = [
+        { label:"DNI válido", v:dniP+"%" },
+        { label:"Teléfono válido", v:telP+"%" },
+        { label:"Evaluación completa", v:evalP+"%" },
+        { label:"Llamadas con duración", v:durP+"%" }
+      ].map(x=>`
+        <div class="rounded-2xl border p-4 bg-white">
+          <div class="text-xs text-slate-500">${x.label}</div>
+          <div class="text-2xl font-semibold mt-1">${x.v}</div>
+          <div class="text-xs text-slate-500 mt-2">Meta recomendada: ≥ 98%</div>
+        </div>
+      `).join("");
+
+      $("tblCalidad").innerHTML = det.map(x=>`
+        <tr class="border-t">
+          <td class="px-3 py-2 mono">${x.ID}</td>
+          <td class="px-3 py-2">${x.PAM}</td>
+          <td class="px-3 py-2">${x.DNI_Valido}</td>
+          <td class="px-3 py-2">${x.Tel_Valido}</td>
+          <td class="px-3 py-2">${x.Consentimiento}</td>
+          <td class="px-3 py-2">${x.Evaluacion_Completa}</td>
+          <td class="px-3 py-2">${x.Llamada_con_Duracion}</td>
+          <td class="px-3 py-2 text-slate-600">${x.Observacion}</td>
+        </tr>
+      `).join("") || `<tr><td colspan="8" class="px-3 py-8 text-center text-slate-500">Sin resultados con los filtros actuales.</td></tr>`;
+
+      // recomendaciones
+      const recos = [];
+      if (dniP < 98) recos.push("Validar la captura de DNI con patrón de 8 dígitos y/o integración RENIEC.");
+      if (telP < 98) recos.push("Aplicar validación de teléfono de 9 dígitos y normalización.");
+      if (evalP < 98) recos.push("Definir campos obligatorios y bloqueo de cierre hasta completar.");
+      if (durP < 98) recos.push("Registrar duración automáticamente (inicio/fin) y bloquear cierre de llamada sin duración.");
+      if (!recos.length) recos.push("Calidad del dato conforme. Mantener auditoría y controles automáticos.");
+
+      $("qualityReco").innerHTML = recos.map(t=>`<div class="rounded-xl bg-slate-50 border p-3">${t}</div>`).join("");
+    }
+
+    function renderAuditoria(rows){
+      // logs filtrados
+      const q = (state.filters.logSearch || "").trim();
+      let out = logs.slice().sort((a,b)=> (a.ts < b.ts ? 1 : -1));
+
+      if (q){
+        out = out.filter(l => (l.user+" "+l.action+" "+l.entity+" "+l.id+" "+l.detail).toLowerCase().includes(q));
+      }
+
+      view_logs = out.map(l=>({
+        Fecha: new Date(l.ts).toLocaleString("es-PE"),
+        Usuario:l.user,
+        Accion:l.action,
+        Entidad:l.entity,
+        ID:l.id,
+        Detalle:l.detail
+      }));
+
+      $("tblLogs").innerHTML = out.map(l=>`
+        <tr class="border-t">
+          <td class="px-3 py-2">${new Date(l.ts).toLocaleString("es-PE")}</td>
+          <td class="px-3 py-2">${l.user}</td>
+          <td class="px-3 py-2">${l.action}</td>
+          <td class="px-3 py-2">${l.entity}</td>
+          <td class="px-3 py-2 mono">${l.id}</td>
+          <td class="px-3 py-2 text-slate-600">${l.detail}</td>
+        </tr>
+      `).join("") || `<tr><td colspan="6" class="px-3 py-8 text-center text-slate-500">Sin logs con el filtro actual.</td></tr>`;
+    }
+
+    /***********************
+     * 8) Modal detalle caso + acciones (simuladas)
+     ***********************/
+    function openCase(caseId){
+      state.selectedCaseId = caseId;
+      const c = cases.find(x=>x.caseId===caseId);
+      const p = people.find(x=>x.id===c.personId);
+
+      $("mTitle").textContent = `Detalle de caso – ${p.nombre}`;
+      $("mSub").innerHTML = `DNI: <span class="mono">${p.dni}</span> • ${p.dep}/${p.prov}/${p.dist} • Tel: <span class="mono">${p.tel}</span>`;
+
+      $("mRiesgo").innerHTML = `${badge(c.riesgo, c.riesgo)} <span class="ml-2 text-sm text-slate-600">Frecuencia: <b>${c.frecuencia}</b></span>`;
+      $("mUltLlam").textContent = c.ultimaLlamada ? fmt(c.ultimaLlamada) : "—";
+      $("mProxLlam").textContent = c.proxLlamada ? fmt(c.proxLlamada) : "—";
+
+      $("mEval").textContent = c.evalResumen || "—";
+
+      const a = alerts.filter(x=>x.caseId===caseId);
+      $("mAlertas").innerHTML = a.length ? a.map(x=>{
+        const created = fmt(x.creada);
+        const closed = x.cerrada ? fmt(x.cerrada) : "—";
+        return `
+          <div class="rounded-xl bg-slate-50 border p-3">
+            <div class="flex items-center justify-between">
+              <div class="text-sm font-semibold">${x.tipo}</div>
+              ${badge(x.estado, x.estado)}
+            </div>
+            <div class="mt-2 flex flex-wrap gap-2 items-center">
+              ${badge("Riesgo " + x.nivel, x.nivel)}
+              <span class="text-xs text-slate-600">Creada: <b>${created}</b></span>
+              <span class="text-xs text-slate-600">Cierre: <b>${closed}</b></span>
+            </div>
+          </div>
+        `;
+      }).join("") : `<div class="text-sm text-slate-600">Sin alertas registradas.</div>`;
+
+      // Logs del caso (filtra por id case o alertas del case)
+      const ids = [caseId, ...alerts.filter(x=>x.caseId===caseId).map(x=>x.alertId)];
+      const l = logs.filter(x=> ids.includes(x.id) || x.detail.includes(caseId));
+      $("mLogs").innerHTML = l.length ? l
+        .sort((a,b)=> (a.ts < b.ts ? 1 : -1))
+        .map(x=>`
+          <div class="rounded-xl bg-slate-50 border p-3">
+            <div class="text-xs text-slate-500">${new Date(x.ts).toLocaleString("es-PE")} • <b>${x.user}</b></div>
+            <div class="text-sm font-semibold mt-1">${x.action} <span class="text-xs text-slate-500">(${x.entity} ${x.id})</span></div>
+            <div class="text-sm text-slate-700 mt-1">${x.detail}</div>
+          </div>
+        `).join("")
+        : `<div class="text-sm text-slate-600">Sin acciones registradas.</div>`;
+
+      openModal("modalCase");
+    }
+
+    function addActionToSelectedCase(action, detail){
+      if(!state.selectedCaseId) return;
+      logs.push({
+        ts: nowISO(),
+        user: "Supervisor",
+        action,
+        entity: "Caso",
+        id: state.selectedCaseId,
+        detail
+      });
+      // refresca modal y vistas
+      openCase(state.selectedCaseId);
+      renderAll();
+    }
+
+    function openModalHelp(){ openModal("modalHelp"); }
+
+    /***********************
+     * 9) Export CSV
+     ***********************/
+    function exportCSV(rows, filename){
+      if(!rows || !rows.length){
+        alert("No hay datos para exportar con los filtros actuales.");
+        return;
+      }
+      const cols = Object.keys(rows[0]);
+      const esc = (v) => `"${String(v ?? "").replaceAll('"','""')}"`;
+      const csv = [
+        cols.join(","),
+        ...rows.map(r=>cols.map(c=>esc(r[c])).join(","))
+      ].join("\n");
+
+      const blob = new Blob([csv], { type:"text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename || "export.csv";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    $("btnExportAll").addEventListener("click", ()=>{
+      // exporta según tab actual
+      const active = document.querySelector(".tabPane:not(.hidden)");
+      const id = active?.id || "tab-ejecutivo";
+      if(id==="tab-operativo") return exportCSV(view_operativo,"operativo.csv");
+      if(id==="tab-territorial") return exportCSV(view_territorial,"territorial.csv");
+      if(id==="tab-casos") return exportCSV(view_casos,"casos.csv");
+      if(id==="tab-calidad") return exportCSV(view_calidad_det,"calidad_detalle.csv");
+      if(id==="tab-auditoria") return exportCSV(view_logs,"logs.csv");
+      // ejecutivo: exporta KPIs
+      const rows = [{
+        PAM_Activos: $("kpiActivos").textContent,
+        Llamadas_Prog_Hoy: $("kpiProgHoy").textContent,
+        Porc_Llamadas_Efectivas: $("kpiEfectivas").textContent,
+        Alertas_Activas: $("kpiAlertasAct").textContent,
+        Porc_Cierre_a_Tiempo: $("kpiCierrePlazo").textContent,
+        Alertas_Vencidas: $("kpiVencidas").textContent
+      }];
+      exportCSV(rows,"kpis.csv");
+    });
+
+    /***********************
+     * 10) Tabs
+     ***********************/
+    document.querySelectorAll(".tabBtn").forEach(btn=>{
+      btn.addEventListener("click", ()=>{
+        document.querySelectorAll(".tabBtn").forEach(b=>{
+          b.classList.remove("bg-slate-900","text-white");
+          b.classList.add("bg-slate-100");
+        });
+        btn.classList.add("bg-slate-900","text-white");
+        btn.classList.remove("bg-slate-100");
+
+        const tab = btn.dataset.tab;
+        document.querySelectorAll(".tabPane").forEach(p=>p.classList.add("hidden"));
+        $(tab).classList.remove("hidden");
+        renderAll();
+      });
+    });
+
+    /***********************
+     * 11) Render general
+     ***********************/
+    function renderAll(){
+      readFilters();
+      const rows = filterCases();
+
+      renderEjecutivo(rows);
+      renderOperativo(rows);
+      renderTerritorial(rows);
+      renderCasos(rows);
+      renderCalidad(rows);
+      renderAuditoria(rows);
+    }
+
+    // Init
+    populateGeoFilters();
+    readFilters();
+    renderAll();
+  </script>
+</body>
+</html>
